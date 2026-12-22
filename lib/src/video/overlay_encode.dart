@@ -54,6 +54,8 @@ class OverlayAndEncodeService {
     required String outputFile,
     required WebPConfig config,
     required int fps,
+    List<double>? quad, // BenitoSticker: angoli del video (ritaglio e rotazione)
+    List<int>? clip, // BenitoSticker: zona visibile in pixel
   }) async {
     try {
       // The method name 'startOverlay' and the argument keys must match
@@ -66,6 +68,8 @@ class OverlayAndEncodeService {
           'outputFile': outputFile,
           'fps': fps,
           'config': config.toMap(),
+          if (quad != null) 'quad': quad, // BenitoSticker
+          if (clip != null) 'clip': clip, // BenitoSticker
         },
       );
     } on PlatformException catch (e) {

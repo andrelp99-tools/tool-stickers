@@ -60,7 +60,9 @@ class OverlayAndEncode {
         overlayFile: File,
         outputFile: File,
         config: WebPConfig,
-        maxFps: Int
+        maxFps: Int,
+        quad: FloatArray? = null, // BenitoSticker: angoli del video (ritaglio e rotazione)
+        clip: IntArray? = null // BenitoSticker: zona visibile in pixel
     ) {
         if (_status.value == State.RUNNING) {
             Log.w(LOG_TAG, "Encoding is already in progress. Ignoring new request.")
@@ -72,7 +74,7 @@ class OverlayAndEncode {
             _progress.value = ProgressState()
             try {
                 // MODIFIED: Pass maxFps to the encoding function
-                val webpData = doOverlayAndEncode(videoFile, overlayFile, config, maxFps)
+                val webpData = doOverlayAndEncode(videoFile, overlayFile, config, maxFps, quad, clip)
                 if (webpData != null) {
                     outputFile.writeBytes(webpData)
                     _status.value = State.SUCCESS
@@ -106,7 +108,9 @@ class OverlayAndEncode {
         videoFile: File,
         overlayFile: File,
         config: WebPConfig,
-        maxFps: Int
+        maxFps: Int,
+        quad: FloatArray?, // BenitoSticker
+        clip: IntArray? // BenitoSticker
     ): ByteArray? {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
@@ -156,6 +160,7 @@ class OverlayAndEncode {
                 overlayBitmap.copyPixelsFromBuffer(pixelBufferForOverlay)
 
                 glProcessor.setup(OUTPUT_DIMENSION, OUTPUT_DIMENSION, videoWidth, videoHeight)
+                glProcessor.placeVideo(quad, clip) // BenitoSticker
                 webpEncoder.nativeInitEncoder(OUTPUT_DIMENSION, OUTPUT_DIMENSION, config)
 
                 decoder = MediaCodec.createDecoderByType(inputFormat.getString(MediaFormat.KEY_MIME)!!)
