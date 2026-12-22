@@ -1,6 +1,7 @@
 // BenitoSticker: altoparlante sulle miniature degli sticker con audio.
 import 'package:flutter/material.dart';
 import 'package:stickers/benito/audio/sound_strings.dart';
+import 'package:stickers/benito/ui/icons.dart';
 import 'package:stickers/src/data/sticker.dart';
 
 /// Vuoto se lo sticker è muto. Da mettere in uno Stack, di solito in basso a destra.
@@ -18,7 +19,7 @@ class SoundBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-      child: Icon(Icons.volume_up, size: size * .62, color: scheme.onPrimary, semanticLabel: SStr.hasSound),
+      child: Icon(BIcons.volume, size: size * .62, color: scheme.onPrimary, semanticLabel: SStr.hasSound),
     );
   }
 }

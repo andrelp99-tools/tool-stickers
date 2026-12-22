@@ -10,6 +10,8 @@ import 'package:stickers/benito/audio/sound_files.dart';
 import 'package:stickers/benito/audio/sound_service.dart';
 import 'package:stickers/benito/audio/sound_strings.dart';
 import 'package:stickers/benito/strings.dart';
+import 'package:stickers/benito/ui/icons.dart';
+import 'package:stickers/benito/ui/widgets.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -34,6 +36,18 @@ Future<bool> openSoundPage(BuildContext context, StickerPack pack, Sticker stick
       false;
 }
 
+/// Da chiamare quando uno sticker nato da un video è salvato: propone lo stesso pezzo di
+/// audio. Non fa niente se il video è muto o il telefono è troppo vecchio.
+Future<void> offerVideoSound(BuildContext context, StickerPack pack, Sticker sticker,
+    {required String video, required int startMs, required int endMs}) async {
+  try {
+    if (!await SoundService.supported() || await SoundService.duration(video) <= 0) return;
+  } on PlatformException {
+    return;
+  }
+  if (context.mounted) await openSoundPage(context, pack, sticker, input: video, startMs: startMs, endMs: endMs);
+}
+
 /// Come si prende un audio da YouTube, con il pulsante per aprire YTDLnis.
 Future<void> showYouTubeHelp(BuildContext context, {String? link}) => showModalBottomSheet<void>(
       context: context,
@@ -52,8 +66,9 @@ Future<void> showYouTubeHelp(BuildContext context, {String? link}) => showModalB
               const SizedBox(height: 12),
               Text(SStr.ytWhy, style: Theme.of(sheet).textTheme.bodySmall),
               const SizedBox(height: 20),
-              FilledButton(
-                onPressed: () async {
+              BigButton(
+                SStr.ytOpen,
+                onTap: () async {
                   final messenger = ScaffoldMessenger.maybeOf(context);
                   final opened = await SoundService.openDownloader(link);
                   if (sheet.mounted) Navigator.of(sheet).pop();
@@ -68,7 +83,6 @@ Future<void> showYouTubeHelp(BuildContext context, {String? link}) => showModalB
                     ));
                   }
                 },
-                child: Text(SStr.ytOpen),
               ),
             ],
           ),
@@ -187,7 +201,7 @@ class _SoundPageState extends State<SoundPage> {
       return;
     }
     try {
-      final path = await SoundService.tempFile('m4a');
+      final path = SoundService.tempFile('m4a');
       await SoundService.startRecord(path);
       if (!mounted) return;
       setState(() {
@@ -233,7 +247,7 @@ class _SoundPageState extends State<SoundPage> {
   /// Il pezzo scelto, pronto per WhatsApp: si ascolta proprio quello che verrà inviato.
   Future<String> _render() async {
     if (_saved) return _input!;
-    final out = await SoundService.tempFile('opus');
+    final out = SoundService.tempFile('opus');
     await SoundService.convert(_input!, out, _start, _start + _length);
     return out;
   }
@@ -282,12 +296,8 @@ class _SoundPageState extends State<SoundPage> {
 
   static String _seconds(int ms) => '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')} s';
 
-  Widget _source(IconData icon, String label, VoidCallback onTap) => OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
-        onPressed: _busy || _recording ? null : onTap,
-        icon: Icon(icon),
-        label: Text(label),
-      );
+  Widget _source(IconData icon, String label, VoidCallback onTap) =>
+      ToolTile(icon, label, onTap: _busy || _recording ? null : onTap);
 
   @override
   Widget build(BuildContext context) {
@@ -305,6 +315,7 @@ class _SoundPageState extends State<SoundPage> {
         ],
       ),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             Expanded(
@@ -313,24 +324,12 @@ class _SoundPageState extends State<SoundPage> {
                 children: [
                   SizedBox(height: 140, child: Image.file(File(widget.sticker.source))),
                   const SizedBox(height: 16),
-                  for (final row in [
-                    [
-                      _source(Icons.movie_outlined, SStr.fromVideo, () => _pick(FileType.video)),
-                      _source(Icons.audio_file_outlined, SStr.fromFile, () => _pick(FileType.audio)),
-                    ],
-                    [
-                      _source(Icons.mic_none, SStr.fromMic, _record),
-                      _source(Icons.smart_display_outlined, SStr.fromYouTube, () => showYouTubeHelp(context)),
-                    ],
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(children: [
-                        Expanded(child: row[0]),
-                        const SizedBox(width: 8),
-                        Expanded(child: row[1]),
-                      ]),
-                    ),
+                  TileGrid(columns: 4, tiles: [
+                    _source(BIcons.movie, SStr.fromVideo, () => _pick(FileType.video)),
+                    _source(Icons.music_note, SStr.fromFile, () => _pick(FileType.audio)),
+                    _source(Icons.mic_none, SStr.fromMic, _record),
+                    _source(Icons.smart_display_outlined, SStr.fromYouTube, () => showYouTubeHelp(context)),
+                  ]),
                   const SizedBox(height: 16),
                   if (_recording) ...[
                     Text(SStr.recording(_recSeconds), style: text.titleMedium, textAlign: TextAlign.center),
@@ -373,26 +372,25 @@ class _SoundPageState extends State<SoundPage> {
               ),
             ),
             if (_busy) const LinearProgressIndicator(),
-            Padding(
-              padding: const EdgeInsets.all(16),
+            FootBar(
               child: _recording
                   ? SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                          onPressed: _endRecord, icon: const Icon(Icons.stop), label: Text(SStr.stopRecording)))
+                      width: double.infinity, child: BigButton(SStr.stopRecording, icon: Icons.stop, onTap: _endRecord))
                   : _input == null
                       ? SizedBox(
                           width: double.infinity,
-                          child: TextButton(
-                              onPressed: () => Navigator.of(context).pop(false), child: Text(BStr.close)))
+                          child: TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(BStr.close)))
                       : Row(children: [
-                          OutlinedButton.icon(
-                            onPressed: _busy ? null : _listen,
-                            icon: Icon(_playing ? Icons.stop : Icons.play_arrow),
-                            label: Text(_playing ? SStr.stop : SStr.listen),
+                          SizedBox(
+                            height: 52,
+                            child: OutlinedButton.icon(
+                              onPressed: _busy ? null : _listen,
+                              icon: Icon(_playing ? Icons.stop : BIcons.playerPlay),
+                              label: Text(_playing ? SStr.stop : SStr.listen),
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(child: FilledButton(onPressed: _busy ? null : _save, child: Text(SStr.save))),
+                          const SizedBox(width: 12),
+                          Expanded(child: BigButton(SStr.save, onTap: _busy ? null : _save)),
                         ]),
             ),
           ],

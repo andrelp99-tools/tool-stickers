@@ -39,10 +39,10 @@ class SStr {
   static String get ytTitle => _t('Audio da YouTube', 'Sound from YouTube');
   static String get ytSteps => _t(
       '1. In YouTube ReVanced tocca Condividi e scegli YTDLnis.\n'
-          '2. In YTDLnis scegli Audio. Con "Taglia" scarichi solo il pezzo che vuoi.\n'
+          '2. In YTDLnis scegli Audio. Se tagli lì, scarichi solo il pezzo che vuoi.\n'
           '3. A fine scaricamento condividi il file con BenitoSticker, oppure torna qui e usa "Da un file".',
       '1. In YouTube ReVanced tap Share and choose YTDLnis.\n'
-          '2. In YTDLnis choose Audio. "Cut" downloads only the part you want.\n'
+          '2. In YTDLnis choose Audio. Cut it there to download only the part you want.\n'
           '3. When done, share the file with BenitoSticker, or come back and use "From a file".');
   static String get ytWhy => _t(
       'BenitoSticker non scarica da YouTube: YouTube passa alle altre app solo il link. '

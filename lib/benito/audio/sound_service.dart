@@ -49,9 +49,8 @@ class SoundService {
   }
 
   /// File di lavoro. Non in [mediaCacheDir]: quella si svuota a ogni sticker salvato.
-  static Future<String> tempFile(String extension) async {
-    final dir = Directory('$mediaCacheDir/../benito_sound');
-    await dir.create(recursive: true);
+  static String tempFile(String extension) {
+    final dir = Directory('$mediaCacheDir/../benito_sound')..createSync(recursive: true);
     return '${dir.path}/${DateTime.now().microsecondsSinceEpoch}.$extension';
   }
 
