@@ -11,6 +11,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stickers/benito/audio/sound_files.dart';
+import 'package:stickers/benito/audio/sound_service.dart';
+import 'package:stickers/benito/audio/sound_strings.dart';
 import 'package:stickers/benito/strings.dart';
 import 'package:stickers/benito/webp_codec.dart';
 import 'package:stickers/src/constants.dart';
@@ -23,6 +26,16 @@ String _clean(String s, String fallback) {
   final t = s.trim();
   if (t.isEmpty) return fallback;
   return t.length > 120 ? t.substring(0, 120) : t;
+}
+
+/// Un solo audio non valido fa rifiutare a WhatsApp tutto il pacchetto: nel dubbio lo
+/// sticker parte muto.
+Future<bool> _prepareSound(String? source, String target) async {
+  if (source == null) return false;
+  final f = File(source);
+  if (!f.existsSync() || !isValidSound(await f.readAsBytes())) return false;
+  await f.copy(target);
+  return true;
 }
 
 /// Prepara i file per WhatsApp. Restituisce quanti sticker sono stati ricodificati.
@@ -44,7 +57,8 @@ Future<int> _prepare(StickerPack pack) async {
     await File('${waDir.path}/$name').writeAsBytes(bytes, flush: true);
     var emojis = s.emojis.where((e) => e.trim().isNotEmpty).take(3).toList();
     if (emojis.isEmpty) emojis = ['❤'];
-    stickers.add({'file': name, 'emojis': emojis});
+    final sound = await _prepareSound(s.sound, '${waDir.path}/${i + 1}.opus');
+    stickers.add({'file': name, 'emojis': emojis, if (sound) 'sound': '${i + 1}.opus'});
   }
 
   // Icona: quella scelta per il pacchetto, altrimenti il primo sticker
@@ -121,7 +135,8 @@ Future<void> benitoAddToWhatsApp(StickerPack pack, BuildContext context) async {
   }
   switch (res?['status']) {
     case 'added':
-      messenger?.showSnackBar(SnackBar(content: Text(BStr.waAdded)));
+      final old = pack.stickers.any((s) => s.sound != null) && !await SoundService.whatsAppPlaysSounds();
+      messenger?.showSnackBar(SnackBar(content: Text(old ? SStr.waTooOld : BStr.waAdded)));
     case 'already':
       messenger?.showSnackBar(SnackBar(content: Text(BStr.waAlready)));
     case 'no_whatsapp':
