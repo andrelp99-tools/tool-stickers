@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_archive/flutter_archive.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:stickers/benito/raccolta/copia_pc.dart'; // BenitoSticker
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
@@ -51,6 +52,13 @@ Future<void> importPack(File f) async {
   await unzipDir.create(recursive: true);
   await ZipFile.extractToDirectory(zipFile: f, destinationDir: unzipDir);
   debugPrint("Unzip t=${sw.elapsedMilliseconds}ms");
+
+  // BenitoSticker: copia completa fatta con "Salva una copia per il PC"
+  if (await restorePcCopy(unzipDir)) {
+    unzipDir.delete(recursive: true);
+    f.parent.delete(recursive: true);
+    return;
+  }
 
   List<StickerPack> packsToAdd = [];
 

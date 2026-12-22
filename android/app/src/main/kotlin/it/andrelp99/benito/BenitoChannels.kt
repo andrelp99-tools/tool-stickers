@@ -3,9 +3,11 @@ package it.andrelp99.benito
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import android.util.Base64
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -20,6 +22,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import it.andrelp99.benito.whatsapp.BenitoWhatsApp
 import java.io.File
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 
 /**
  * BenitoSticker: canali Flutter <-> Android per le funzioni aggiunte nel fork.
@@ -42,7 +46,9 @@ class BenitoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         private const val KEY_WA_TREE = "wa_stickers_tree"
         private const val WA_STICKERS_DOC =
             "primary:Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"
-        private const val MAX_FILES = 300
+        private const val KEY_WA_SAVED_TREE = "wa_saved_tree"
+        private const val WA_SAVED_DOC =
+            "primary:Android/media/com.whatsapp/WhatsApp/Backups/Stickers"
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -50,6 +56,7 @@ class BenitoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
     private var context: Context? = null
     private var activityBinding: ActivityPluginBinding? = null
     private var pendingTreeResult: MethodChannel.Result? = null
+    private var pendingTreeSaved = false
     private var pendingAddResult: MethodChannel.Result? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -98,17 +105,14 @@ class BenitoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                 ) ?: throw IllegalStateException("WebP animato non creato")
             }
 
-            // Copia in cache gli sticker ricevuti su WhatsApp. Se la cartella non è
-            // ancora autorizzata (o forcePick), apre il selettore già su "WhatsApp Stickers".
-            "loadWhatsAppStickers" -> {
-                val forcePick = call.argument<Boolean>("forcePick") ?: false
-                val saved = savedTree()
-                if (!forcePick && saved != null && hasPermission(saved)) {
-                    copyTree(saved, result)
-                } else {
-                    openTreePicker(result)
-                }
+            // Cartelle di WhatsApp, in sola lettura: "saved" = Backups/Stickers, altrimenti "WhatsApp Stickers".
+            "waFolderReady" -> result.success(readableTree(call.argument<Boolean>("saved") ?: false) != null)
+            "waPickFolder" -> openTreePicker(call.argument<Boolean>("saved") ?: false, result)
+            "waListStickers" -> background(result) { listStickers() }
+            "waCopyStickers" -> background(result) {
+                copyStickers(call.argument<List<String>>("ids")!!, File(call.argument<String>("dir")!!))
             }
+            "waListSaved" -> background(result) { listSaved() }
 
             "removeBackground" -> scope.launch {
                 try {
@@ -193,12 +197,15 @@ class BenitoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
 
     private fun prefs() = context!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun savedTree(): Uri? = prefs().getString(KEY_WA_TREE, null)?.let(Uri::parse)
+    /** Cartella già autorizzata e ancora leggibile, o null. */
+    private fun readableTree(saved: Boolean): Uri? {
+        val uri = prefs().getString(if (saved) KEY_WA_SAVED_TREE else KEY_WA_TREE, null)?.let(Uri::parse)
+        return uri?.takeIf { u ->
+            context!!.contentResolver.persistedUriPermissions.any { it.uri == u && it.isReadPermission }
+        }
+    }
 
-    private fun hasPermission(uri: Uri): Boolean =
-        context!!.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
-
-    private fun openTreePicker(result: MethodChannel.Result) {
+    private fun openTreePicker(saved: Boolean, result: MethodChannel.Result) {
         val activity = activityBinding?.activity
         if (activity == null) {
             result.error("NO_ACTIVITY", "App non in primo piano", null)
@@ -206,12 +213,15 @@ class BenitoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         }
         pendingTreeResult?.error("CANCELLED", "Nuova richiesta", null)
         pendingTreeResult = result
+        pendingTreeSaved = saved
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 putExtra(
                     DocumentsContract.EXTRA_INITIAL_URI,
-                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", WA_STICKERS_DOC)
+                    DocumentsContract.buildDocumentUri(
+                        "com.android.externalstorage.documents", if (saved) WA_SAVED_DOC else WA_STICKERS_DOC
+                    )
                 )
             }
         }
@@ -238,61 +248,82 @@ class BenitoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         pendingTreeResult = null
         val uri = data?.data
         if (resultCode != Activity.RESULT_OK || uri == null) {
-            result.success(null) // annullato dall'utente
+            result.success(false) // annullato dall'utente
             return true
         }
         try {
             context!!.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: SecurityException) {
         }
-        prefs().edit().putString(KEY_WA_TREE, uri.toString()).apply()
-        copyTree(uri, result)
+        prefs().edit().putString(if (pendingTreeSaved) KEY_WA_SAVED_TREE else KEY_WA_TREE, uri.toString()).apply()
+        result.success(true)
         return true
     }
 
-    /** Copia in cache i file immagine più recenti della cartella e ne restituisce i percorsi. */
-    private fun copyTree(tree: Uri, result: MethodChannel.Result) {
-        val ctx = context!!
-        background(result) {
-            val outDir = File(ctx.cacheDir, "benito_wa").apply {
-                deleteRecursively()
-                mkdirs()
-            }
-            val treeDoc = DocumentsContract.getTreeDocumentId(tree)
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeDoc)
-            val files = mutableListOf<Triple<String, String, Long>>() // id, nome, data
-            ctx.contentResolver.query(
-                children,
-                arrayOf(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE,
-                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-                ),
-                null, null, null
-            )?.use { c ->
-                while (c.moveToNext()) {
-                    val name = c.getString(1) ?: continue
-                    val mime = c.getString(2) ?: ""
-                    val lower = name.lowercase()
-                    if (!mime.startsWith("image/") && !lower.endsWith(".webp") &&
-                        !lower.endsWith(".png") && !lower.endsWith(".gif")
-                    ) continue
-                    files.add(Triple(c.getString(0), name, c.getLong(3)))
-                }
-            }
-            files.sortByDescending { it.third }
-            files.take(MAX_FILES).mapNotNull { (id, name, _) ->
-                try {
-                    val target = File(outDir, name.replace('/', '_'))
-                    ctx.contentResolver.openInputStream(
-                        DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    )?.use { input -> target.outputStream().use { input.copyTo(it) } }
-                    target.absolutePath
-                } catch (_: Exception) {
-                    null
-                }
+    /** Legge una riga per ogni file della cartella. Una cartella illeggibile è un errore, non un elenco vuoto. */
+    private fun <T : Any> listTree(saved: Boolean, row: (Cursor) -> T?): List<T> {
+        val tree = readableTree(saved) ?: throw IllegalStateException("Cartella non autorizzata")
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val cursor = context!!.contentResolver.query(
+            children,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            ),
+            null, null, null
+        ) ?: throw IllegalStateException("Cartella non leggibile")
+        return cursor.use { c ->
+            val out = mutableListOf<T>()
+            while (c.moveToNext()) row(c)?.let(out::add)
+            out
+        }
+    }
+
+    private fun listStickers(): List<Map<String, Any>> = listTree(false) { c ->
+        val name = c.getString(1) ?: return@listTree null
+        val lower = name.lowercase()
+        if (!lower.endsWith(".webp") && !lower.endsWith(".png") && !lower.endsWith(".gif")) return@listTree null
+        mapOf("id" to c.getString(0), "name" to name, "size" to c.getLong(2), "modified" to c.getLong(3))
+    }
+
+    /** Copia i file in [dir] come "<sha256>.webp". Restituisce gli sha256, null per quelli non riusciti. */
+    private fun copyStickers(ids: List<String>, dir: File): List<String?> {
+        val tree = readableTree(false) ?: throw IllegalStateException("Cartella non autorizzata")
+        dir.mkdirs()
+        return ids.map { id ->
+            val tmp = File(dir, "copia.tmp")
+            try {
+                val digest = MessageDigest.getInstance("SHA-256")
+                context!!.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))!!
+                    .use { input -> DigestOutputStream(tmp.outputStream(), digest).use { input.copyTo(it) } }
+                val sha = digest.digest().toHex()
+                val target = File(dir, "$sha.webp")
+                if (target.exists() || tmp.renameTo(target)) sha else null
+            } catch (_: Exception) {
+                null
+            } finally {
+                tmp.delete()
             }
         }
     }
+
+    /**
+     * Sticker che WhatsApp tiene salvati (preferiti, recenti e creati). I file sono cifrati: si legge solo il
+     * nome, "<sha256 in base64, con - al posto di />.webp.crypt…".
+     */
+    private fun listSaved(): List<String> = listTree(true) { c ->
+        val name = c.getString(1) ?: return@listTree null
+        val end = name.indexOf('=')
+        if (end <= 0) return@listTree null
+        try {
+            Base64.decode(name.substring(0, end + 1).replace('-', '/'), Base64.DEFAULT)
+                .takeIf { it.size == 32 }?.toHex()
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 }
