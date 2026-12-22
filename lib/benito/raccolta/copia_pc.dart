@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_archive/flutter_archive.dart';
+import 'package:stickers/benito/audio/sound_files.dart';
 import 'package:stickers/benito/raccolta/raccolta.dart';
 import 'package:stickers/benito/sticker_clipboard.dart';
 import 'package:stickers/benito/raccolta/testi.dart';
@@ -42,7 +43,10 @@ Future<void> writePcCopy(Raccolta raccolta, Directory dir) async {
     final stickers = <Map<String, Object?>>[];
     for (final s in pack.stickers) {
       final name = '$folder/${'${stickers.length + 1}'.padLeft(2, '0')}.webp';
-      if (await _copy(s.source, '${dir.path}/$name')) stickers.add({'source': name, 'emojis': s.emojis});
+      if (!await _copy(s.source, '${dir.path}/$name')) continue;
+      final sound = name.replaceFirst(RegExp(r'\.webp$'), '.opus');
+      final hasSound = s.sound != null && await _copy(s.sound!, '${dir.path}/$sound');
+      stickers.add({'source': name, 'emojis': s.emojis, if (hasSound) 'sound': sound});
     }
     json['stickers'] = stickers;
     final tray = '$folder/icona.webp';
@@ -107,18 +111,20 @@ Future<bool> restorePcCopy(Directory dir, {Raccolta? raccolta}) async {
   bool have(Uint8List b) => known[b.length]?.any((k) => listEquals(k, b)) ?? false;
 
   for (final j in (json['packs'] as List).cast<Map<String, dynamic>>()) {
-    final missing = <(Uint8List, bool, List<String>)>[];
+    final missing = <Sticker>[];
     final animated = j['animated'] == true;
     for (final s in (j['stickers'] as List).cast<Map<String, dynamic>>()) {
       final f = await inside(s['source']);
       if (f == null) continue;
-      final bytes = await f.readAsBytes();
-      if (!have(bytes)) missing.add((bytes, animated, (s['emojis'] as List).cast<String>()));
+      if (have(await f.readAsBytes())) continue;
+      final sound = await inside(s['sound']);
+      final soundOk = sound != null && await sound.length() <= maxSoundBytes && isValidSound(await sound.readAsBytes());
+      missing.add(Sticker(f.path, (s['emojis'] as List).cast<String>(), sound: soundOk ? sound.path : null));
     }
     final id = j['id'];
     final existing = packs.where((p) => p.id == id).firstOrNull;
     if (existing != null) {
-      if (missing.isNotEmpty) await pasteStickersInto(existing, missing);
+      if (missing.isNotEmpty) await copyStickersInto(existing, missing, animated);
       continue;
     }
     if (missing.isEmpty) continue;
@@ -130,9 +136,10 @@ Future<bool> restorePcCopy(Directory dir, {Raccolta? raccolta}) async {
     final packDir = await Directory('$packsDir/$safeId').create(recursive: true);
     final stamp = DateTime.now().millisecondsSinceEpoch;
     for (var i = 0; i < missing.length; i++) {
-      final file = File('${packDir.path}/benito_${stamp}_$i.webp');
-      await file.writeAsBytes(missing[i].$1);
-      pack.stickers.add(Sticker(file.path, missing[i].$3));
+      final path = '${packDir.path}/benito_${stamp}_$i';
+      await File(missing[i].source).copy('$path.webp');
+      final sound = await copySound(missing[i].sound, '$path.opus');
+      pack.stickers.add(Sticker('$path.webp', missing[i].emojis, sound: sound));
     }
     if (tray != null) pack.trayIcon = (await tray.copy('${packDir.path}/tray_$stamp.webp')).path;
     packs.add(pack);

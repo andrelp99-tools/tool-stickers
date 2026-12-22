@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,16 @@ import 'package:stickers/src/settings/settings_controller.dart';
 import 'package:stickers/src/settings/settings_service.dart';
 
 import 'finto_whatsapp.dart';
+
+/// Ogg Opus minimo: intestazione e una pagina finale che dichiara la durata.
+Uint8List fakeOpus(int ms) {
+  final b = Uint8List(47 + 27);
+  b.setAll(0, 'OggS'.codeUnits);
+  b.setAll(28, 'OpusHead'.codeUnits);
+  b.setAll(47, 'OggS'.codeUnits);
+  ByteData.sublistView(b).setInt64(47 + 6, ms * 48, Endian.little);
+  return b;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -266,6 +277,26 @@ void main() {
       expect(File(packs.first.stickers.single.source).readAsBytesSync(), fixture('palla'));
       expect(fresh.todo.single.sha, wa.sha('birra_si'));
       await fresh.save();
+    });
+
+    test('il suono va e torna, uno non valido resta fuori', () async {
+      final sound = File('${tmp.path}/suono.opus')..writeAsBytesSync(fakeOpus(3000));
+      final bad = File('${tmp.path}/rotto.opus')..writeAsBytesSync([1, 2, 3]);
+      packs[0].stickers.single.sound = sound.path;
+      packs[1].stickers.single.sound = bad.path;
+      final dir = await copy();
+      expect(File('${dir.path}/Con_ due_punti_/01.opus').readAsBytesSync(), sound.readAsBytesSync());
+      final emptied = packs.first..stickers.clear();
+      packs = [emptied];
+      expect(await restorePcCopy(dir, raccolta: r), isTrue);
+      final back = packs.first.stickers.single.sound!;
+      expect(back, startsWith(packsDir));
+      expect(File(back).readAsBytesSync(), sound.readAsBytesSync());
+      expect(packs.last.stickers.single.sound, isNull);
+
+      packs = [];
+      await restorePcCopy(dir, raccolta: r);
+      expect(File(packs.first.stickers.single.sound!).readAsBytesSync(), sound.readAsBytesSync());
     });
 
     test('uno zip qualsiasi non viene preso per una copia', () async {
