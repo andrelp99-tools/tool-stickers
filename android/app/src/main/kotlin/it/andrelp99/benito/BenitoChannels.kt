@@ -32,6 +32,7 @@ import java.security.MessageDigest
 object BenitoChannels {
     fun register(activity: Activity, engine: FlutterEngine) {
         engine.plugins.add(BenitoPlugin())
+        engine.plugins.add(it.andrelp99.benito.audio.BenitoAudioPlugin())
     }
 }
 

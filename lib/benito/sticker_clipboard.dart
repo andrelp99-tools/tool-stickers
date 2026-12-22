@@ -7,6 +7,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:stickers/benito/audio/sound_files.dart';
 import 'package:stickers/benito/pack_importer.dart';
 import 'package:stickers/benito/strings.dart';
 import 'package:stickers/benito/webp_codec.dart';
@@ -26,7 +27,10 @@ class ClipItem {
   final String sourcePath;
   final String sourcePackId;
 
-  ClipItem(this.path, this.emojis, this.animated, this.sourcePath, this.sourcePackId);
+  /// Copia dell'audio, se lo sticker ne ha uno
+  final String? sound;
+
+  ClipItem(this.path, this.emojis, this.animated, this.sourcePath, this.sourcePackId, {this.sound});
 }
 
 class StickerClipboard extends ChangeNotifier {
@@ -56,7 +60,8 @@ class StickerClipboard extends ChangeNotifier {
     for (var i = 0; i < stickers.length; i++) {
       final copy = '${dir.path}/${stamp}_$i.webp';
       await File(stickers[i].source).copy(copy);
-      _items.add(ClipItem(copy, List.of(stickers[i].emojis), pack.animated, stickers[i].source, pack.id));
+      final sound = await copySound(stickers[i].sound, '${dir.path}/${stamp}_$i.opus');
+      _items.add(ClipItem(copy, List.of(stickers[i].emojis), pack.animated, stickers[i].source, pack.id, sound: sound));
     }
     _cut = cut;
     notifyListeners();
@@ -66,6 +71,7 @@ class StickerClipboard extends ChangeNotifier {
     for (final it in _items) {
       final f = File(it.path);
       if (f.existsSync()) f.deleteSync();
+      deleteSound(it.sound);
     }
     _items.clear();
     _cut = false;
@@ -77,10 +83,10 @@ class StickerClipboard extends ChangeNotifier {
     if (_cut && _items.every((it) => it.sourcePackId == target.id)) {
       throw StateError(BStr.cantPasteSame);
     }
-    final summary = await pasteStickersInto(
-      target,
-      [for (final it in _items) (await File(it.path).readAsBytes(), it.animated, it.emojis)],
-    );
+    final summary = await _pasteInto(target, [
+      for (final it in _items)
+        ProcessedSticker(await File(it.path).readAsBytes(), it.animated, emojis: it.emojis, sound: it.sound),
+    ]);
     if (_cut) {
       final bySource = <String, Set<String>>{};
       for (final it in _items) {
@@ -102,6 +108,9 @@ class StickerClipboard extends ChangeNotifier {
 
 /// Toglie dal pacchetto gli sticker con questi percorsi e cancella i file.
 void removeStickers(StickerPack pack, Set<String> paths) {
+  for (final s in pack.stickers) {
+    if (paths.contains(s.source)) deleteSound(s.sound);
+  }
   pack.stickers.removeWhere((s) => paths.contains(s.source));
   for (final p in paths) {
     final f = File(p);
@@ -112,11 +121,22 @@ void removeStickers(StickerPack pack, Set<String> paths) {
 }
 
 /// Aggiunge sticker (byte, animato, emoji) a [target] seguendo le regole sopra.
-Future<ImportSummary> pasteStickersInto(StickerPack target, List<(Uint8List, bool, List<String>)> stickers) {
+/// Non porta l'audio: per sticker già in un pacchetto usare [copyStickersInto].
+Future<ImportSummary> pasteStickersInto(StickerPack target, List<(Uint8List, bool, List<String>)> stickers) =>
+    _pasteInto(target, [for (final (data, animated, emojis) in stickers) ProcessedSticker(data, animated, emojis: emojis)]);
+
+/// Copia in [target] sticker già in un pacchetto, con emoji e audio.
+Future<ImportSummary> copyStickersInto(StickerPack target, List<Sticker> stickers, bool animated) async =>
+    _pasteInto(target, [
+      for (final s in stickers)
+        ProcessedSticker(await File(s.source).readAsBytes(), animated, emojis: List.of(s.emojis), sound: s.sound),
+    ]);
+
+Future<ImportSummary> _pasteInto(StickerPack target, List<ProcessedSticker> stickers) {
   final sameTitle = target.title;
   final otherTitle = '${target.title} ${target.animated ? BStr.staticSuffix : BStr.animatedSuffix}';
   return addStickersToPacks(
-    [for (final (data, animated, emojis) in stickers) ProcessedSticker(data, animated, emojis: emojis)],
+    stickers,
     baseTitle: target.animated ? otherTitle : sameTitle,
     animatedTitle: target.animated ? sameTitle : otherTitle,
     preferred: target,
@@ -125,10 +145,7 @@ Future<ImportSummary> pasteStickersInto(StickerPack target, List<(Uint8List, boo
 
 /// Copia tutto [source] dentro [target] (unione). Con [move] svuota e cancella [source].
 Future<ImportSummary> mergePack(StickerPack source, StickerPack target, {required bool move}) async {
-  final items = [
-    for (final s in source.stickers) (await File(s.source).readAsBytes(), source.animated, List.of(s.emojis)),
-  ];
-  final summary = await pasteStickersInto(target, items);
+  final summary = await copyStickersInto(target, source.stickers, source.animated);
   if (move) {
     packs.remove(source);
     final dir = Directory('$packsDir/${source.id}');
@@ -154,7 +171,8 @@ Future<StickerPack> duplicatePack(StickerPack source) async {
   for (var i = 0; i < source.stickers.length; i++) {
     final copy = '${dir.path}/sticker_${i}_${DateTime.now().millisecondsSinceEpoch}.webp';
     await File(source.stickers[i].source).copy(copy);
-    stickers.add(Sticker(copy, List.of(source.stickers[i].emojis)));
+    final sound = await copySound(source.stickers[i].sound, copy.replaceFirst(RegExp(r'\.webp$'), '.opus'));
+    stickers.add(Sticker(copy, List.of(source.stickers[i].emojis), sound: sound));
   }
   String? tray;
   if (source.trayIcon != null && File(source.trayIcon!).existsSync()) {

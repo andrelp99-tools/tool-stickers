@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_archive/flutter_archive.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:stickers/benito/audio/sound_files.dart'; // BenitoSticker
 import 'package:stickers/benito/raccolta/copia_pc.dart'; // BenitoSticker
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/sticker.dart';
@@ -28,6 +29,13 @@ Future<void> exportPack(StickerPack pack) async {
   for (var i = 0; i < pack.stickers.length; i++) {
     await File(pack.stickers[i].source).copy("${packDir.path}$i.webp");
     exportData["stickers"][i]["source"] = "$i.webp";
+    // BenitoSticker: audio dello sticker
+    (exportData["stickers"][i] as Map).remove("sound");
+    final sound = pack.stickers[i].sound;
+    if (sound != null && File(sound).existsSync()) {
+      await File(sound).copy("${packDir.path}$i.opus");
+      exportData["stickers"][i]["sound"] = "$i.opus";
+    }
   }
   if (pack.trayIcon != null) {
     await File(pack.trayIcon!).copy("${packDir.path}tray.png");
@@ -110,6 +118,8 @@ Future<void> importPack(File f) async {
       final pack = StickerPack.fromJson(jsonDecode(await jsonFile.readAsString()));
       for (var sticker in pack.stickers) {
         sticker.source = unzipDir.path + sticker.source;
+        // BenitoSticker: solo il nome del file, mai un percorso scelto dallo zip
+        if (sticker.sound != null) sticker.sound = unzipDir.path + sticker.sound!.split("/").last;
       }
       if (pack.trayIcon != null) {
         pack.trayIcon = unzipDir.path + pack.trayIcon!;
@@ -127,6 +137,7 @@ Future<void> importPack(File f) async {
     for (var i = 0; i < pack.stickers.length; i++) {
       await File(pack.stickers[i].source).copy("$packsDir/${pack.id}/imported_$i.webp");
       pack.stickers[i].source = File("$packsDir/${pack.id}/imported_$i.webp").path;
+      pack.stickers[i].sound = await copySound(pack.stickers[i].sound, "$packsDir/${pack.id}/imported_$i.opus"); // BenitoSticker
     }
     if (pack.trayIcon != null) {
       await File("${pack.trayIcon}").copy("$packsDir/${pack.id}/imported_tray.webp");

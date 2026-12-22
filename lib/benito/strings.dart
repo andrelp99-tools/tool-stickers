@@ -136,6 +136,7 @@ class BStr {
 
   // Nuovo aspetto: casa, pacchetto, sticker (lib/benito/ui)
   static String get addStickers => _t('Aggiungi sticker', 'Add stickers');
+  static String get settings => _t('Impostazioni', 'Settings');
   static String get findPack => _t('Cerca e filtra', 'Search and filter');
   static String get packNameHint => _t('Nome del pacchetto', 'Pack name');
   static String get all => _t('Tutti', 'All');
@@ -164,6 +165,8 @@ class BStr {
   static String get srcEmpty => _t('Pacchetto vuoto', 'Empty pack');
   static String get srcEmptyDesc => _t('Scegli nome e tipo, lo riempi dopo', 'Pick name and type, fill it later');
   static String get back => _t('Indietro', 'Back');
+  static String get packFull => _t('Pacchetto pieno: 30 sticker sono il massimo di WhatsApp',
+      'Pack full: 30 stickers is WhatsApp\'s limit');
   static String get select => _t('Seleziona', 'Select');
   static String chosenN(int n) => _t('$n scelti', '$n chosen');
   static String countOf30(int n, bool animated) =>
@@ -184,6 +187,8 @@ class BStr {
   static String get undo => _t('Annulla', 'Undo');
   static String get undone => _t('Annullato', 'Undone');
   static String nStickers(int n) => _t('$n sticker', n == 1 ? '1 sticker' : '$n stickers');
+  static String movedSummary(int n, List<String> packs) =>
+      _t('$n sticker spostati in ${packs.join(', ')}', '${nStickers(n)} moved to ${packs.join(', ')}');
   static String deletedN(int n) => _t(n == 1 ? 'Sticker eliminato' : '$n sticker eliminati', '${nStickers(n)} deleted');
   static String packDeleted(String t) => _t('$t eliminato', '$t deleted');
   static String get duplicated => _t('Pacchetto duplicato', 'Pack duplicated');
@@ -207,9 +212,10 @@ class BStr {
   static String get cutout => _t('Togli sfondo', 'Remove background');
   static String get text => _t('Testo', 'Text');
   static String get draw => _t('Disegna', 'Draw');
+  static String get sound => _t('Suono', 'Sound');
   static String get emoji => _t('Emoji', 'Emoji');
-  static String get undoStroke => _t('Annulla tratto', 'Undo stroke');
-  static String get redoStroke => _t('Ripeti tratto', 'Redo stroke');
+  static String get undoEdit => _t('Annulla modifica', 'Undo change');
+  static String get redoEdit => _t('Ripeti modifica', 'Redo change');
   static String get cropWhole => _t('Intero', 'Whole');
   static String get cropFree => _t('Libero', 'Free');
   static String get cropHint => _t('Trascina gli angoli per tagliare, il centro per spostare.',

@@ -67,7 +67,9 @@ class MainActivity : FlutterActivity() {
                             overlayFile,
                             outputFile,
                             WebPConfig.fromMap(args["config"]!! as Map<*, *>),
-                            args["fps"]!! as Int
+                            args["fps"]!! as Int,
+                            (args["quad"] as? List<*>)?.map { (it as Number).toFloat() }?.toFloatArray(), // BenitoSticker
+                            (args["clip"] as? List<*>)?.map { (it as Number).toInt() }?.toIntArray() // BenitoSticker
                         )
                         result.success(null)
                     } catch (e: NullPointerException) {

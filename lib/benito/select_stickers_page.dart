@@ -6,9 +6,15 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/benito/pack_importer.dart';
+import 'package:stickers/benito/sticker_clipboard.dart';
 import 'package:stickers/benito/strings.dart';
+import 'package:stickers/benito/ui/icons.dart';
+import 'package:stickers/benito/ui/pack_sheets.dart';
+import 'package:stickers/benito/ui/theme.dart';
+import 'package:stickers/benito/ui/widgets.dart';
 import 'package:stickers/benito/webp_codec.dart';
 import 'package:stickers/src/constants.dart';
+import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
 
 /// Un'immagine candidata: [key] la riconosce tra un import e l'altro.
@@ -95,7 +101,13 @@ class _SelectStickersPageState extends State<SelectStickersPage> {
 
   int get _selectedCount => _items.where((i) => i.selected).length;
 
-  Future<void> _import() async {
+  /// "Aggiungi N a…": in automatico (pacchetti della fonte) o in un pacchetto scelto.
+  Future<void> _chooseTarget() async {
+    final choice = await showTargetSheet(context, auto: widget.baseTitle);
+    if (choice != null && mounted) await _import(choice.pack);
+  }
+
+  Future<void> _import(StickerPack? target) async {
     final chosen = _items.where((i) => i.selected).toList();
     setState(() {
       _converting = true;
@@ -115,11 +127,14 @@ class _SelectStickersPageState extends State<SelectStickersPage> {
       if (mounted) setState(() => _converted++);
     }
 
-    final summary = await addStickersToPacks(
-      processed,
-      baseTitle: widget.baseTitle,
-      animatedTitle: widget.animatedTitle,
-    );
+    // Con un pacchetto scelto, quelli dell'altro tipo vanno in "Nome animati" / "Nome fissi"
+    final summary = target != null
+        ? await pasteStickersInto(target, [for (final p in processed) (p.data, p.animated, p.emojis ?? ['❤'])])
+        : await addStickersToPacks(
+            processed,
+            baseTitle: widget.baseTitle,
+            animatedTitle: widget.animatedTitle,
+          );
 
     final prefs = await SharedPreferences.getInstance();
     final imported = (prefs.getStringList(widget.importedPrefsKey) ?? []).toSet()..addAll(keys);
@@ -196,63 +211,44 @@ class _SelectStickersPageState extends State<SelectStickersPage> {
                     ),
                   )
                 : GridView.builder(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 120,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
+                      maxCrossAxisExtent: 110,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
                     ),
                     itemCount: _items.length,
                     itemBuilder: (context, index) {
                       final item = _items[index];
-                      final scheme = Theme.of(context).colorScheme;
-                      return GestureDetector(
+                      final c = BColors.of(context);
+                      return StickerCell(
+                        label: BStr.stickerN(index + 1) + (item.alreadyImported ? ', ${BStr.alreadyImported}' : ''),
+                        selected: item.selected,
                         onTap: _converting ? null : () => setState(() => item.selected = !item.selected),
                         child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: item.selected ? scheme.primary : scheme.outlineVariant,
-                              width: item.selected ? 3 : 1,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(14)),
+                          child: Stack(fit: StackFit.expand, children: [
+                            Image.memory(
+                              item.bytes,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                              cacheWidth: 330,
+                              errorBuilder: (_, __, ___) => Icon(BIcons.photo, color: c.mut),
                             ),
-                          ),
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(6),
-                                  child: Image.memory(
-                                    item.bytes,
-                                    fit: BoxFit.contain,
-                                    gaplessPlayback: true,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined),
-                                  ),
+                            if (item.alreadyImported)
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(color: c.btn, borderRadius: BorderRadius.circular(8)),
+                                  child: Text(BStr.alreadyImported,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11, color: c.onBtn)),
                                 ),
                               ),
-                              Positioned(
-                                top: 4,
-                                right: 4,
-                                child: Icon(
-                                  item.selected ? Icons.check_circle : Icons.circle_outlined,
-                                  color: item.selected ? scheme.primary : scheme.outline,
-                                  size: 22,
-                                ),
-                              ),
-                              if (item.alreadyImported)
-                                Positioned(
-                                  left: 4,
-                                  bottom: 4,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                    decoration: BoxDecoration(
-                                      color: scheme.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(BStr.alreadyImported, style: const TextStyle(fontSize: 9)),
-                                  ),
-                                ),
-                            ],
-                          ),
+                          ]),
                         ),
                       );
                     },
@@ -260,12 +256,11 @@ class _SelectStickersPageState extends State<SelectStickersPage> {
           ),
         ],
       ),
-      floatingActionButton: (_downloading || _converting || _selectedCount == 0)
+      bottomNavigationBar: _downloading || _items.isEmpty
           ? null
-          : FloatingActionButton.extended(
-              onPressed: _import,
-              icon: const Icon(Icons.download_done),
-              label: Text(BStr.importN(_selectedCount)),
+          : FootBar(
+              child: BigButton(BStr.addNTo(_selectedCount),
+                  icon: BIcons.folderPlus, onTap: _converting || _selectedCount == 0 ? null : _chooseTarget),
             ),
     );
   }

@@ -115,6 +115,18 @@ class OverlayGL : SurfaceTexture.OnFrameAvailableListener {
         }
     }
 
+    // BenitoSticker: angoli del video (alto sx, alto dx, basso sx, basso dx; y verso il basso)
+    // e zona visibile. Senza, il video resta intero e al centro come prima.
+    private var videoQuad: FloatBuffer? = null
+    private var videoClip: IntArray? = null
+
+    fun placeVideo(quad: FloatArray?, clip: IntArray?) {
+        if (quad == null || quad.size != 8 || clip == null || clip.size != 4) return
+        videoQuad = ByteBuffer.allocateDirect(quad.size * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(quad).position(0) }
+        videoClip = clip
+    }
+
     fun awaitNewFrame() {
         if (!frameSemaphore.tryAcquire(5, TimeUnit.SECONDS)) {
             throw TimeoutException("Timeout waiting for new video frame")
@@ -132,8 +144,17 @@ class OverlayGL : SurfaceTexture.OnFrameAvailableListener {
         GLES20.glClearColor(0f, 0f, 0f, 0f) // Transparent Black
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-        GLES20.glViewport(viewportX, viewportY, viewportWidth, viewportHeight)
-        drawVideo()
+        // BenitoSticker: con ritaglio e rotazione il video si posiziona dai suoi angoli
+        val clip = videoClip
+        if (videoQuad != null && clip != null) {
+            GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+            GLES20.glScissor(clip[0], clip[1], clip[2], clip[3])
+            drawVideo()
+            GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        } else {
+            GLES20.glViewport(viewportX, viewportY, viewportWidth, viewportHeight)
+            drawVideo()
+        }
 
         GLES20.glViewport(0, 0, outputWidth, outputHeight)
         drawOverlay(overlayBitmap)
@@ -174,7 +195,8 @@ class OverlayGL : SurfaceTexture.OnFrameAvailableListener {
         val uTransformMatrixHandle = GLES20.glGetUniformLocation(videoProgramHandle, "uTransformMatrix")
         GLES20.glUniformMatrix4fv(uTransformMatrixHandle, 1, false, finalMatrix, 0)
         renderQuad(GLES20.glGetAttribLocation(videoProgramHandle, "aPosition"),
-            GLES20.glGetAttribLocation(videoProgramHandle, "aTexCoord"), texCoordBuffer)
+            GLES20.glGetAttribLocation(videoProgramHandle, "aTexCoord"), texCoordBuffer,
+            videoQuad ?: vertexBuffer) // BenitoSticker
     }
 
     private fun drawOverlay(bitmap: Bitmap) {
@@ -195,9 +217,12 @@ class OverlayGL : SurfaceTexture.OnFrameAvailableListener {
         GLES20.glDisable(GLES20.GL_BLEND)
     }
 
-    private fun renderQuad(posHandle: Int, texHandle: Int, texBuffer: FloatBuffer) {
+    private fun renderQuad(
+        posHandle: Int, texHandle: Int, texBuffer: FloatBuffer,
+        posBuffer: FloatBuffer = vertexBuffer // BenitoSticker
+    ) {
         GLES20.glEnableVertexAttribArray(posHandle)
-        GLES20.glVertexAttribPointer(posHandle, 2, GLES20.GL_FLOAT, false, 8, vertexBuffer)
+        GLES20.glVertexAttribPointer(posHandle, 2, GLES20.GL_FLOAT, false, 8, posBuffer)
         GLES20.glEnableVertexAttribArray(texHandle)
         GLES20.glVertexAttribPointer(texHandle, 2, GLES20.GL_FLOAT, false, 8, texBuffer)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)

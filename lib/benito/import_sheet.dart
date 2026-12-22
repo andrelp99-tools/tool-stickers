@@ -59,7 +59,7 @@ void showBenitoImportSheet(BuildContext context) {
             },
           ),
           const Divider(),
-          const _KeyboardTile(),
+          const KeyboardTile(),
           const SizedBox(height: 8),
         ],
       ),
@@ -69,14 +69,14 @@ void showBenitoImportSheet(BuildContext context) {
 
 const _channel = MethodChannel('it.andrelp99.benito/main');
 
-class _KeyboardTile extends StatefulWidget {
-  const _KeyboardTile();
+class KeyboardTile extends StatefulWidget {
+  const KeyboardTile({super.key});
 
   @override
-  State<_KeyboardTile> createState() => _KeyboardTileState();
+  State<KeyboardTile> createState() => _KeyboardTileState();
 }
 
-class _KeyboardTileState extends State<_KeyboardTile> with WidgetsBindingObserver {
+class _KeyboardTileState extends State<KeyboardTile> with WidgetsBindingObserver {
   bool? _enabled;
 
   @override

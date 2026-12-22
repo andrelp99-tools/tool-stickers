@@ -2,6 +2,7 @@
 // statici e animati (WhatsApp non li mescola) e riempiendo fino a 30 per pacchetto.
 import 'dart:io';
 
+import 'package:stickers/benito/audio/sound_files.dart';
 import 'package:stickers/benito/webp_codec.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
@@ -44,7 +45,8 @@ Future<ImportSummary> addStickersToPacks(
       for (var i = 0; i < chunk.length; i++) {
         final file = File('$packsDir/${pack.id}/benito_${stamp}_$i.webp');
         await file.writeAsBytes(chunk[i].data);
-        pack.stickers.add(Sticker(file.path, chunk[i].emojis ?? ['❤']));
+        final sound = await copySound(chunk[i].sound, '$packsDir/${pack.id}/benito_${stamp}_$i.opus');
+        pack.stickers.add(Sticker(file.path, chunk[i].emojis ?? ['❤'], sound: sound));
       }
       pack.onEdit();
       touched.add(pack.title);
