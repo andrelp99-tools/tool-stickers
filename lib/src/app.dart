@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:share_handler/share_handler.dart';
+import 'package:stickers/benito/audio/shared_sound.dart'; // BenitoSticker
 import 'package:stickers/benito/ui/editor_page.dart'; // BenitoSticker
 import 'package:stickers/benito/ui/home_page.dart'; // BenitoSticker
 import 'package:stickers/benito/ui/pack_page.dart'; // BenitoSticker
@@ -189,6 +190,11 @@ class StickersAppState extends State<StickersApp> {
   }
 
   Future<void> _processMedia(SharedMedia media) async {
+    // BenitoSticker: audio o link YouTube condivisi da un'altra app
+    if (handleSharedSound(media)) {
+      this.media = null;
+      return;
+    }
     if (media.attachments!.first!.path.toLowerCase().endsWith(".stickify") ||
         media.attachments!.first!.path.toLowerCase().endsWith(".zip") ||
         media.attachments!.first!.path.toLowerCase().endsWith(".wastickers")) {

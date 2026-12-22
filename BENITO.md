@@ -22,8 +22,19 @@ Fork personale di [Stickers](https://github.com/lolocomotive/stickers) (lolocomo
 - **Copia / taglia / incolla sticker** (tieni premuto per selezionare): Copia, Taglia, Copia in…, Sposta in…, Elimina;
   pulsante Incolla nei pacchetti. Menu ⋮ del pacchetto: copia tutti, copia/sposta tutto in un altro, duplica.
   Pacchetto pieno → il resto va in "Nome 2"; animati e fissi non si mescolano ("Nome animati" / "Nome fissi").
+- **Sticker con audio** (`lib/benito/audio/`, `kotlin/.../benito/audio/`): da video, file, microfono o audio condiviso da
+  un'altra app. Regole nel README ufficiale WhatsApp/stickers: `.opus` (Ogg) mono, max 10 s e 256 kB, colonna
+  `sticker_sound_file_name` nel provider, WhatsApp 2.26.48.10 o successivo. Un audio non valido fa rifiutare tutto il
+  pacchetto: `isValidSound` fa gli stessi controlli e nel dubbio manda lo sticker muto.
+  - Conversione con i codec di Android (serve Android 10), nessuna libreria. Il file Ogg lo scrive `OggOpus.kt`, così la
+    durata è esatta. Volume portato verso -18 dB.
+  - `Sticker.sound` è il percorso del file. Per copiare sticker tra pacchetti: `copyStickersInto`. Per toglierli: `removeStickers`.
+  - WhatsApp Business rifiuta i pacchetti con audio (WhatsApp/stickers#1185): il provider lo riconosce e li dà muti.
+  - Sticker ricevuti: WhatsApp salva solo il .webp, l'audio non si recupera (WhatsApp/stickers#1187).
+  - YouTube: ReVanced passa alle altre app solo il link. Il pulsante spiega come usare YTDLnis (app a parte, GPL-3.0) e
+    BenitoSticker riceve il file audio condiviso. Niente scaricamento da YouTube nell'app (vietato dalle sue regole).
 - **Icona**: foto scelta da Andrea (icona adattiva in `mipmap-anydpi-v26`, sfondo nero).
 - Codice aggiunto in `lib/benito/`, `android/.../kotlin/it/andrelp99/benito/`, `android/.../cpp/benito_webp.cpp`; nei file originali solo poche righe marcate "BenitoSticker".
 
 ## In sospeso
-- (nulla)
+- Sticker con audio: prova sul telefono, con almeno 3 sticker e WhatsApp 2.26.48.10 o successivo.

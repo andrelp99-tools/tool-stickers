@@ -19,7 +19,10 @@ class ProcessedSticker {
   final bool animated;
   final List<String>? emojis;
 
-  ProcessedSticker(this.data, this.animated, {this.emojis});
+  /// File .opus da copiare insieme allo sticker
+  final String? sound;
+
+  ProcessedSticker(this.data, this.animated, {this.emojis, this.sound});
 }
 
 class StickerConversionException implements Exception {

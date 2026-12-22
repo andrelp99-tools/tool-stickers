@@ -19,7 +19,10 @@ import java.io.File
  *
  * I dati li prepara l'app Flutter quando si tocca "Aggiungi a WhatsApp":
  *  - <dati app>/app_flutter/packs/whatsapp.json  (elenco pacchetti inviati)
- *  - <dati app>/app_flutter/packs/<id>/wa/       (tray.png + 1.webp, 2.webp, …)
+ *  - <dati app>/app_flutter/packs/<id>/wa/       (tray.png + 1.webp, 2.webp, … + 1.opus se ha un audio)
+ *
+ * WhatsApp Business rifiuta i pacchetti con audio (WhatsApp/stickers#1185, dicembre 2026):
+ * a lui gli sticker arrivano muti.
  */
 class BenitoWaProvider : ContentProvider() {
 
@@ -116,8 +119,13 @@ class BenitoWaProvider : ContentProvider() {
         return cursor
     }
 
+    private fun soundsAllowed() = callingPackage != BenitoWhatsApp.BUSINESS
+
     private fun stickersCursor(uri: Uri, identifier: String): Cursor {
-        val cursor = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text"))
+        val cursor = MatrixCursor(
+            arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text", "sticker_sound_file_name")
+        )
+        val sounds = soundsAllowed()
         readPacks(context!!).firstOrNull { it.optString("identifier") == identifier }?.let { p ->
             val stickers = p.optJSONArray("stickers")
             if (stickers != null) {
@@ -125,7 +133,8 @@ class BenitoWaProvider : ContentProvider() {
                     val s = stickers.getJSONObject(i)
                     val emojis = s.optJSONArray("emojis")
                     val list = if (emojis == null) listOf("❤") else (0 until emojis.length()).map { emojis.getString(it) }
-                    cursor.addRow(arrayOf<Any?>(s.optString("file"), list.joinToString(","), s.optString("a11y", "")))
+                    val sound = if (sounds) s.optString("sound").ifEmpty { null } else null
+                    cursor.addRow(arrayOf<Any?>(s.optString("file"), list.joinToString(","), s.optString("a11y", ""), sound))
                 }
             }
         }
@@ -144,7 +153,11 @@ class BenitoWaProvider : ContentProvider() {
         val pack = readPacks(context!!).firstOrNull { it.optString("identifier") == identifier } ?: return null
         val allowed = mutableSetOf(pack.optString("tray", "tray.png"))
         pack.optJSONArray("stickers")?.let { arr ->
-            for (i in 0 until arr.length()) allowed.add(arr.getJSONObject(i).optString("file"))
+            for (i in 0 until arr.length()) {
+                val s = arr.getJSONObject(i)
+                allowed.add(s.optString("file"))
+                s.optString("sound").let { if (it.isNotEmpty()) allowed.add(it) }
+            }
         }
         if (fileName !in allowed || fileName.contains('/') || fileName.contains("..")) {
             Log.w(TAG, "file non nel pacchetto: $fileName")
@@ -166,7 +179,11 @@ class BenitoWaProvider : ContentProvider() {
             CODE_METADATA -> "vnd.android.cursor.dir/vnd.$auth.$METADATA"
             CODE_METADATA_SINGLE -> "vnd.android.cursor.item/vnd.$auth.$METADATA"
             CODE_STICKERS -> "vnd.android.cursor.dir/vnd.$auth.$STICKERS"
-            CODE_ASSET -> if (uri.lastPathSegment?.endsWith(".png") == true) "image/png" else "image/webp"
+            CODE_ASSET -> when (uri.lastPathSegment?.substringAfterLast('.')) {
+                "png" -> "image/png"
+                "opus" -> "audio/ogg"
+                else -> "image/webp"
+            }
             else -> throw IllegalArgumentException("URI sconosciuto: $uri")
         }
     }
