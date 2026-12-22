@@ -81,10 +81,13 @@
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.deniscerri.ytdl" /> <!-- BenitoSticker: audio da YouTube -->
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />
         </intent>
     </queries>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/> <!-- BenitoSticker: audio dal microfono, chiesto solo quando si registra -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 </manifest>

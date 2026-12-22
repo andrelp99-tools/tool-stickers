@@ -109,9 +109,12 @@ object BenitoWhatsApp {
             context.contentResolver.query(
                 Uri.parse("content://$auth/${BenitoWaProvider.STICKERS}/$identifier"), null, null, null, null
             )?.use { c ->
-                while (c.moveToNext()) files.add(c.getString(0) + " [" + c.getString(1) + "]")
+                while (c.moveToNext()) {
+                    files.add(c.getString(0) + " [" + c.getString(1) + "]")
+                    c.getString(3)?.let { files.add("$it [audio]") }
+                }
             }
-            sb.appendLine("sticker: ${files.size}")
+            sb.appendLine("file (sticker e audio): ${files.size}")
             for (f in files) {
                 val name = f.substringBefore(" [")
                 sb.appendLine(" $f " + describe(context, auth, identifier, name))
@@ -143,6 +146,7 @@ object BenitoWhatsApp {
             val bytes = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
                 afd.createInputStream().use { it.readBytes() }
             } ?: return "NON APRIBILE"
+            if (file.endsWith(".opus")) return "${bytes.size / 1024} kB audio"
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
             val anim = isAnimatedWebp(bytes)
