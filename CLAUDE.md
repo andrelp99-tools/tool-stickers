@@ -5,7 +5,7 @@ App Android personale per sticker WhatsApp, installata sul telefono di Andrea (N
 - Funzioni aggiunte: import da TikTok (chat web), sticker ricevuti WhatsApp, tastiera sticker, rimuovi sfondo (ML Kit), invio a WhatsApp riscritto, copia/taglia/incolla tra pacchetti, ponte da BenitoTools. Dettagli: **BENITO.md**.
 - Codice aggiunto in `lib/benito/`, `android/.../kotlin/it/andrelp99/benito/`, `android/.../cpp/benito_webp.cpp`; nei file originali solo righe marcate "BenitoSticker".
 - Build e release firmate da GitHub Actions (`.github/workflows/build.yml`). Obtainium filtra `arm64-v8a\.apk$` e controlla l'hash della firma: **la chiave di firma non va mai cambiata** (copia su Google Drive, cartella privata "BenitoSticker - chiave firma"; 4 segreti nella repo). Senza la stessa chiave gli aggiornamenti non si installano.
-- Per rilasciare: alzare `version` in `pubspec.yaml`, push, la release esce da sola.
+- Per rilasciare: push su `main` (non solo `.md`), la release esce da sola. Il numero è 2.0.N, con N numero della build su GitHub, non `pubspec.yaml`.
 - Scartato: import pacchetti da link Telegram/LINE/Signal (non li usa).
 - Stato 19/10/2026: v2.0.6 installata, test sul telefono in corso.
 
