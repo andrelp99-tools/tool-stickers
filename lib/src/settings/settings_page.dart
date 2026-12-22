@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:restart_app/restart_app.dart';
+import 'package:stickers/benito/import_sheet.dart'; // BenitoSticker
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/app.dart';
 import 'package:stickers/src/constants.dart';
@@ -29,8 +30,9 @@ class SettingsPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.settings),
       ),
-      body: Column(
+      body: ListView( // BenitoSticker: scorre sugli schermi bassi
         children: [
+          const KeyboardTile(), // BenitoSticker
           ListTile(
             leading: const Icon(Icons.invert_colors),
             title: Row(

@@ -219,7 +219,7 @@ class TileGrid extends StatelessWidget {
       ));
       if (panel != null && openIndex != null && openIndex! >= i && openIndex! < i + columns) rows.add(panel!);
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }
 }
 
@@ -495,9 +495,10 @@ class SheetRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final PackColor? tint;
+  final Widget? trailing;
   final VoidCallback onTap;
 
-  const SheetRow(this.icon, this.title, {super.key, this.subtitle, this.tint, required this.onTap});
+  const SheetRow(this.icon, this.title, {super.key, this.subtitle, this.tint, this.trailing, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -525,6 +526,7 @@ class SheetRow extends StatelessWidget {
                   Text(subtitle!, style: TextStyle(fontSize: 14, height: 1.3, color: c.mut)),
               ]),
             ),
+            if (trailing != null) trailing!,
           ]),
         ),
       ),
@@ -539,7 +541,7 @@ void showToast(ScaffoldMessengerState? messenger, String text, {Future<void> Fun
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(text),
-      duration: const Duration(seconds: 6),
+      duration: Duration(seconds: onUndo == null ? 3 : 6),
       persist: false,
       action: onUndo == null
           ? null

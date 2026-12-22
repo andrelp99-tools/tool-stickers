@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:share_handler/share_handler.dart';
+import 'package:stickers/benito/ui/editor_page.dart'; // BenitoSticker
+import 'package:stickers/benito/ui/home_page.dart'; // BenitoSticker
+import 'package:stickers/benito/ui/pack_page.dart'; // BenitoSticker
 import 'package:stickers/benito/ui/theme.dart'; // BenitoSticker
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
@@ -12,7 +15,6 @@ import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/edit_page.dart';
 import 'package:stickers/src/pages/fonts_manager_page.dart';
-import 'package:stickers/src/pages/select_pack_page.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
 import 'package:stickers/src/pages/sticker_packs_page.dart';
 import 'package:stickers/src/pages/video_crop_page.dart';
@@ -63,6 +65,7 @@ class StickersAppState extends State<StickersApp> {
       await _processMedia(media!);
       setState(() {});
       homeState?.update(); // BenitoSticker
+      _openShared(); // BenitoSticker
     }
     handler.sharedMediaStream.listen((SharedMedia media) async {
       navigatorKey.currentState!.pushNamedAndRemoveUntil('/', (Route<dynamic> route) => false);
@@ -71,6 +74,7 @@ class StickersAppState extends State<StickersApp> {
       await _processMedia(media);
       setState(() {});
       homeState?.update(); // BenitoSticker
+      _openShared(); // BenitoSticker
     });
     if (!mounted) return;
 
@@ -134,11 +138,6 @@ class StickersAppState extends State<StickersApp> {
             return MaterialPageRoute<void>(
               settings: routeSettings,
               builder: (BuildContext context) {
-                if (media != null) {
-                  final page = SelectPackPage(media!);
-                  media = null;
-                  return page;
-                }
                 switch (routeSettings.name) {
                   case FontsManagerPage.routeName:
                     return FontsManagerPage();
@@ -162,12 +161,10 @@ class StickersAppState extends State<StickersApp> {
                     final args = routeSettings.arguments as EditArguments;
                     return EditPage(args.pack, args.index, args.mediaPath, args.type);
                   case StickerPackPage.routeName:
-                    return StickerPackPage(routeSettings.arguments as StickerPack, () {
-                      setState(() {});
-                    });
+                    return BenitoPackPage(routeSettings.arguments as StickerPack); // BenitoSticker
                   case StickerPacksPage.routeName:
                   default:
-                    return const StickerPacksPage();
+                    return const BenitoHomePage(); // BenitoSticker
                 }
               },
             );
@@ -175,6 +172,20 @@ class StickersAppState extends State<StickersApp> {
         );
       },
     );
+  }
+
+  /// BenitoSticker: un'immagine condivisa da un'altra app si apre subito nell'editor;
+  /// il pacchetto si sceglie lì, poi si vede il risultato.
+  void _openShared() {
+    final path = media?.attachments?.firstOrNull?.path;
+    media = null;
+    if (path == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final navigator = navigatorKey.currentState;
+      if (navigator == null) return;
+      final saved = await openNewStickerEditor(navigator.context, path, video: false);
+      if (saved != null) navigator.pushNamed("/pack", arguments: saved);
+    });
   }
 
   Future<void> _processMedia(SharedMedia media) async {

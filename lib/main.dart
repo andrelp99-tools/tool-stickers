@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:stickers/benito/ui/theme.dart'; // BenitoSticker
+import 'package:stickers/benito/ui/undo.dart'; // BenitoSticker
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/fonts_api/fonts_registry.dart';
@@ -70,6 +71,7 @@ void main() async {
   await Future.wait(tasks);
   await Future.wait(tasks);
   await PackColors.load(); // BenitoSticker
+  UndoPoint.purge(); // BenitoSticker
 
   debugPrint("Startup: ${sw.elapsedMilliseconds}ms");
 
