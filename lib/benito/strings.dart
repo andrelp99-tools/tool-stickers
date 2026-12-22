@@ -212,6 +212,7 @@ class BStr {
   static String get cutout => _t('Togli sfondo', 'Remove background');
   static String get text => _t('Testo', 'Text');
   static String get draw => _t('Disegna', 'Draw');
+  static String get sound => _t('Suono', 'Sound');
   static String get emoji => _t('Emoji', 'Emoji');
   static String get undoEdit => _t('Annulla modifica', 'Undo change');
   static String get redoEdit => _t('Ripeti modifica', 'Redo change');

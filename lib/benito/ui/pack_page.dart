@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stickers/benito/audio/sound_badge.dart';
 import 'package:stickers/benito/pack_importer.dart';
 import 'package:stickers/benito/sticker_clipboard.dart';
 import 'package:stickers/benito/strings.dart';
@@ -31,9 +32,7 @@ Future<void> transferStickers(
   void Function()? onChanged,
 }) async {
   final undo = await UndoPoint.capture(move ? [from] : []);
-  final s = await pasteStickersInto(to, [
-    for (final st in chosen) (await File(st.source).readAsBytes(), from.animated, List.of(st.emojis)),
-  ]);
+  final s = await copyStickersInto(to, chosen, from.animated);
   if (move) removeStickers(from, {for (final st in chosen) st.source});
   savePacks(packs);
   homeState?.update();
@@ -309,7 +308,10 @@ class _BenitoPackPageState extends State<BenitoPackPage> {
                 selected: _sel?.contains(s),
                 onTap: () => _sel != null ? _toggle(s) : _open(s),
                 onLongPress: () => _toggle(s),
-                child: StickerThumb(s, size: size - 8),
+                child: Stack(fit: StackFit.expand, children: [
+                  StickerThumb(s, size: size - 8),
+                  Positioned(right: -2, bottom: -2, child: SoundBadge(s, size: 24)),
+                ]),
               ),
             if (_sel == null && pack.stickers.length < maxStickersPerPack) AddCell(onTap: _add, color: pc.on),
           ],

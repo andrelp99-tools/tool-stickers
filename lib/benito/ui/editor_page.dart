@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stickers/benito/audio/sound_files.dart';
+import 'package:stickers/benito/audio/sound_page.dart';
 import 'package:stickers/benito/pack_importer.dart';
 import 'package:stickers/benito/strings.dart';
 import 'package:stickers/benito/ui/editor_media.dart';
@@ -515,6 +517,7 @@ class _EditorPageState extends State<EditorPage> {
         return;
       }
       Future<void> Function()? undo;
+      Sticker? added;
       if (existing != null && dest == widget.pack) {
         undo = await _replace(existing, data, emojis);
       } else {
@@ -523,14 +526,16 @@ class _EditorPageState extends State<EditorPage> {
           return;
         }
         final file = await _write(dest, data);
-        // Una copia in un altro pacchetto porta con sé gli altri dati dello sticker
-        dest.stickers.add(existing == null ? Sticker(file, emojis) : _clone(existing, file, emojis));
+        added = Sticker(file, emojis,
+            sound: await copySound(existing?.sound, file.replaceFirst(RegExp(r'\.webp$'), '.opus')));
+        dest.stickers.add(added);
       }
       dest.onEdit();
       savePacks(packs);
       homeState?.update();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_lastKey(dest.animated), dest.id);
+      if (_isVideo && added != null) await _offerSound(dest, added);
       showToast(messenger, BStr.savedIn(dest.title), onUndo: undo);
       _close(dest);
     } on StickerTooBig {
@@ -542,6 +547,22 @@ class _EditorPageState extends State<EditorPage> {
       if (mounted) setState(() => _saving = false);
       if (_isVideo && mounted && !_closing) unawaited(_player!.play());
     }
+  }
+
+  /// Il video aveva un audio? Si può tenere nello sticker, che a questo punto è già salvato.
+  Future<void> _offerSound(StickerPack pack, Sticker sticker) async {
+    if (!mounted) return;
+    try {
+      await offerVideoSound(context, pack, sticker,
+          video: widget.path, startMs: _from.round(), endMs: _to.round());
+    } catch (e) {
+      debugPrint('BenitoSticker: audio del video non proposto ($e)');
+    }
+  }
+
+  Future<void> _openSound() async {
+    await openSoundPage(context, widget.pack!, widget.existing!);
+    if (mounted) setState(() {});
   }
 
   static Sticker _clone(Sticker s, String source, List<String> emojis) =>
@@ -779,6 +800,7 @@ class _EditorPageState extends State<EditorPage> {
     tool(EditorTool.draw, BIcons.pencil, BStr.draw, active: _state.items.any((i) => i is StrokeItem));
     if (!widget.tray) tool(EditorTool.emoji, BIcons.moodSmile, BStr.emoji);
     if (existing) {
+      action(BIcons.volume, BStr.sound, _openSound, active: widget.existing!.sound != null);
       action(BIcons.folderPlus, BStr.copyTo, () => _transfer(move: false));
       action(BIcons.folderSymlink, BStr.moveTo, () => _transfer(move: true));
       action(BIcons.trash, BStr.delete, _delete, danger: true);

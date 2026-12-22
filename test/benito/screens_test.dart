@@ -186,6 +186,23 @@ void main() {
       expect(File(file).existsSync(), isTrue);
     });
 
+    testWidgets('sticker con audio: la copia in un altro pacchetto porta con sé il suono', (tester) async {
+      final a = addPack('Gatti', 3), b = addPack('Meme', 2);
+      final s = a.stickers.first..sound = '${root.path}/packs/${a.id}/voce.opus';
+      File(s.sound!).writeAsBytesSync([1, 2, 3]);
+      await openPack(tester, a);
+      await tapAnd(tester, find.byType(StickerCell).first);
+      expect(find.text('Suono'), findsOneWidget);
+      await tapAnd(tester, find.bySemanticsLabel('Salva in Gatti'));
+      await tapAnd(tester, find.text('Meme').last);
+      await tapAnd(tester, find.text('Salva'), 1);
+      await until(tester, () => b.stickers.length == 3);
+      expect(b.stickers.last.sound, isNotNull);
+      expect(b.stickers.last.sound, isNot(s.sound));
+      expect(File(b.stickers.last.sound!).readAsBytesSync(), [1, 2, 3]);
+      expect(a.stickers.length, 3);
+    });
+
     testWidgets('uscire con modifiche chiede conferma', (tester) async {
       await openPhoto(tester);
       await tapAnd(tester, find.text('Ruota'), 3);
