@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:stickers/benito/ui/theme.dart'; // BenitoSticker
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/fonts_api/fonts_registry.dart';
@@ -27,6 +28,17 @@ void main() async {
       ['Google fonts'],
       'SIL Open Font License\n\n$license',
     );
+  });
+
+  // BenitoSticker: caratteri e icone dell'interfaccia
+  LicenseRegistry.addLicense(() async* {
+    for (final (name, file) in [
+      ('Gabarito', 'Gabarito-OFL'),
+      ('Onest', 'Onest-OFL'),
+      ('Tabler Icons', 'Tabler-LICENSE'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/benito/$file.txt'));
+    }
   });
 
   final service = SettingsService();
@@ -57,6 +69,7 @@ void main() async {
   // Not an elegant solution
   await Future.wait(tasks);
   await Future.wait(tasks);
+  await PackColors.load(); // BenitoSticker
 
   debugPrint("Startup: ${sw.elapsedMilliseconds}ms");
 

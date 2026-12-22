@@ -133,4 +133,113 @@ class BStr {
   static String get staticSuffix => _t('fissi', 'static');
   static String get cantPasteSame => _t('Sono già in questo pacchetto', 'They are already in this pack');
   static String get full => _t('pieno', 'full');
+
+  // Nuovo aspetto: casa, pacchetto, sticker (lib/benito/ui)
+  static String get addStickers => _t('Aggiungi sticker', 'Add stickers');
+  static String get findPack => _t('Cerca e filtra', 'Search and filter');
+  static String get packNameHint => _t('Nome del pacchetto', 'Pack name');
+  static String get all => _t('Tutti', 'All');
+  static String get none => _t('Nessuno', 'None');
+  static String get statics => _t('Fissi', 'Static');
+  static String get animateds => _t('Animati', 'Animated');
+  static String get noPackFound => _t('Nessun pacchetto con questo nome.', 'No pack with this name.');
+  static String get homeEmpty => _t('Qui vedrai i tuoi pacchetti.', 'Your packs will show up here.');
+  static String get homeEmptyDesc => _t(
+      'Tocca "Aggiungi sticker": puoi partire da una foto, da un video o dagli sticker ricevuti.',
+      'Tap "Add stickers": start from a photo, a video or the stickers you received.');
+  static String get emptyPack => _t('Vuoto, pronto da riempire', 'Empty, ready to fill');
+  static String get inWhatsApp => _t('in WhatsApp', 'in WhatsApp');
+  static String get inWhatsAppCap => _t('In WhatsApp', 'In WhatsApp');
+  static String get notInWhatsApp => _t('Non in WhatsApp', 'Not in WhatsApp');
+  static String get srcPhoto => _t('Foto', 'Photo');
+  static String get srcPhotoDesc => _t('Ritaglia, togli lo sfondo, scrivi', 'Crop, remove background, write');
+  static String get srcVideo => _t('Video', 'Video');
+  static String get srcVideoDesc => _t('Diventa uno sticker animato', 'Becomes an animated sticker');
+  static String get srcWa => _t('Ricevuti su WhatsApp', 'Received on WhatsApp');
+  static String get srcWaDesc => _t('Prendi quelli che ti hanno mandato', 'Take the ones people sent you');
+  static String get srcTikTok => _t('Chat di TikTok', 'TikTok chats');
+  static String get srcTikTokDesc =>
+      _t('Apri la chat e scorri, li raccoglie da solo', 'Open the chat and scroll, it collects them');
+  static String get srcFile => _t('File di un pacchetto', 'Pack file');
+  static String get srcEmpty => _t('Pacchetto vuoto', 'Empty pack');
+  static String get srcEmptyDesc => _t('Scegli nome e tipo, lo riempi dopo', 'Pick name and type, fill it later');
+  static String get back => _t('Indietro', 'Back');
+  static String get select => _t('Seleziona', 'Select');
+  static String chosenN(int n) => _t('$n scelti', '$n chosen');
+  static String countOf30(int n, bool animated) =>
+      _t('$n di 30${animated ? ', animati' : ''}', '$n of 30${animated ? ', animated' : ''}');
+  static String stickerN(int n) => _t('Sticker $n', 'Sticker $n');
+  static String get wholePack => _t('Tutto il pacchetto', 'Whole pack');
+  static String get nameAndIcon => _t('Nome e icona', 'Name and icon');
+  static String get share => _t('Condividi', 'Share');
+  static String get copyAll => _t('Copia tutti', 'Copy all');
+  static String get paste => _t('Incolla', 'Paste');
+  static String get duplicate => _t('Duplica', 'Duplicate');
+  static String get delete => _t('Elimina', 'Delete');
+  static String get addToWa => _t('Aggiungi a WhatsApp', 'Add to WhatsApp');
+  static String get updateWa => _t('Aggiorna in WhatsApp', 'Update in WhatsApp');
+  static String missingForWa(int n) => n == 1
+      ? _t('Manca 1 sticker per WhatsApp', '1 more sticker for WhatsApp')
+      : _t('Mancano $n sticker per WhatsApp', '$n more stickers for WhatsApp');
+  static String get undo => _t('Annulla', 'Undo');
+  static String get undone => _t('Annullato', 'Undone');
+  static String nStickers(int n) => _t('$n sticker', n == 1 ? '1 sticker' : '$n stickers');
+  static String deletedN(int n) => _t(n == 1 ? 'Sticker eliminato' : '$n sticker eliminati', '${nStickers(n)} deleted');
+  static String packDeleted(String t) => _t('$t eliminato', '$t deleted');
+  static String get duplicated => _t('Pacchetto duplicato', 'Pack duplicated');
+  static String get copyToTitle => _t('Copia in', 'Copy to');
+  static String get moveToTitle => _t('Sposta in', 'Move to');
+  static String get addToTitle => _t('Aggiungi a', 'Add to');
+  static String get saveIn => _t('Salva in', 'Save in');
+  static String get name => _t('Nome', 'Name');
+  static String get author => _t('Autore', 'Author');
+  static String get icon => _t('Icona', 'Icon');
+  static String get iconFromPhoto => _t('Icona da una foto', 'Icon from a photo');
+  static String get moreFields => _t('Siti e licenza', 'Websites and licence');
+  static String get type => _t('Tipo', 'Type');
+  static String get save => _t('Salva', 'Save');
+  static String get newSticker => _t('Nuovo sticker', 'New sticker');
+  static String get sticker => _t('Sticker', 'Sticker');
+  static String get packIcon => _t('Icona del pacchetto', 'Pack icon');
+  static String get crop => _t('Ritaglia', 'Crop');
+  static String get rotate => _t('Ruota', 'Rotate');
+  static String get duration => _t('Durata', 'Duration');
+  static String get cutout => _t('Togli sfondo', 'Remove background');
+  static String get text => _t('Testo', 'Text');
+  static String get draw => _t('Disegna', 'Draw');
+  static String get emoji => _t('Emoji', 'Emoji');
+  static String get undoStroke => _t('Annulla tratto', 'Undo stroke');
+  static String get redoStroke => _t('Ripeti tratto', 'Redo stroke');
+  static String get cropWhole => _t('Intero', 'Whole');
+  static String get cropFree => _t('Libero', 'Free');
+  static String get cropHint => _t('Trascina gli angoli per tagliare, il centro per spostare.',
+      'Drag the corners to crop, the middle to move.');
+  static String get trimHint => _t('Al massimo 10 secondi, è il limite di WhatsApp.', 'Up to 10 seconds, WhatsApp\'s limit.');
+  static String get start => _t('Inizio', 'Start');
+  static String get end => _t('Fine', 'End');
+  static String get writeHere => _t('Scrivi qui', 'Write here');
+  static String get addText => _t('Altra scritta', 'Another text');
+  static String get removeText => _t('Togli scritta', 'Remove text');
+  static String get color => _t('Colore', 'Colour');
+  static String get pickFromImage => _t('Prendi un colore dallo sticker', 'Pick a colour from the sticker');
+  static String get size => _t('Grandezza', 'Size');
+  static String get outline => _t('Contorno', 'Outline');
+  static String get outlineColor => _t('Colore del contorno', 'Outline colour');
+  static String get moreFonts => _t('Altri font', 'More fonts');
+  static String get textHint => _t('Trascina la scritta per spostarla. Con due dita la ingrandisci e la giri.',
+      'Drag the text to move it. Use two fingers to resize and turn it.');
+  static String get thickness => _t('Spessore', 'Thickness');
+  static String get drawHint => _t('Disegna con il dito sullo sticker.', 'Draw on the sticker with your finger.');
+  static String get emojiLabel => _t('Emoji collegate, da 1 a 3', 'Linked emojis, 1 to 3');
+  static String get emojiHint => _t('WhatsApp le usa per trovare lo sticker.', 'WhatsApp uses them to find the sticker.');
+  static String savedIn(String p) => _t('Sticker salvato in $p', 'Sticker saved in $p');
+  static String get saving => _t('Preparo lo sticker…', 'Preparing the sticker…');
+  static String get tooBig => _t(
+      'Sticker troppo pesante per WhatsApp. Accorcia la durata e riprova.',
+      'Sticker too heavy for WhatsApp. Shorten it and try again.');
+  static String get saveFailed => _t('Sticker non salvato', 'Sticker not saved');
+  static String get loadFailed => _t('File non leggibile', 'File not readable');
+  static String addNTo(int n) => _t('Aggiungi $n a…', 'Add $n to…');
+  static String autoPack(String t) => _t('$t, in automatico', '$t, automatic');
+  static String get autoPackDesc => _t('Divide da solo fissi e animati', 'Splits static and animated by itself');
 }

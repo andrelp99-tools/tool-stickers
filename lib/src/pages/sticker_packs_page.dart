@@ -21,13 +21,14 @@ class StickerPacksPage extends StatefulWidget {
   State<StickerPacksPage> createState() => StickerPacksPageState();
 }
 
-class StickerPacksPageState extends State<StickerPacksPage> {
+class StickerPacksPageState extends State<StickerPacksPage> implements HomeUpdater { // BenitoSticker
   @override
   initState() {
     super.initState();
     homeState = this;
   }
 
+  @override
   void update() {
     if (!mounted) return;
     setState(() {});

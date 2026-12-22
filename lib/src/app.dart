@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:share_handler/share_handler.dart';
+import 'package:stickers/benito/ui/theme.dart'; // BenitoSticker
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
@@ -61,7 +62,7 @@ class StickersAppState extends State<StickersApp> {
       debugPrint("Initial Media received");
       await _processMedia(media!);
       setState(() {});
-      homeState?.setState(() {});
+      homeState?.update(); // BenitoSticker
     }
     handler.sharedMediaStream.listen((SharedMedia media) async {
       navigatorKey.currentState!.pushNamedAndRemoveUntil('/', (Route<dynamic> route) => false);
@@ -69,7 +70,7 @@ class StickersAppState extends State<StickersApp> {
       debugPrint("Media Stream received");
       await _processMedia(media);
       setState(() {});
-      homeState?.setState(() {});
+      homeState?.update(); // BenitoSticker
     });
     if (!mounted) return;
 
@@ -122,8 +123,8 @@ class StickersAppState extends State<StickersApp> {
           // Define a light and dark color theme. Then, read the user's
           // preferred ThemeMode (light, dark, or system default) from the
           // SettingsController to display the correct theme.
-          theme: ThemeData(),
-          darkTheme: ThemeData.dark(),
+          theme: benitoTheme(Brightness.light), // BenitoSticker
+          darkTheme: benitoTheme(Brightness.dark), // BenitoSticker
           themeMode: widget.settingsController.themeMode,
           navigatorKey: navigatorKey,
 

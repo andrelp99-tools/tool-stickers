@@ -74,7 +74,29 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/transparent.webp
+    # BenitoSticker
+    - assets/benito/Gabarito-OFL.txt
+    - assets/benito/Onest-OFL.txt
+    - assets/benito/Tabler-LICENSE.txt
   fonts:
+    # BenitoSticker: aspetto dell'app (non per le scritte sugli sticker)
+    - family: Gabarito
+      fonts:
+        - asset: assets/benito/Gabarito-Bold.ttf
+          weight: 700
+        - asset: assets/benito/Gabarito-ExtraBold.ttf
+          weight: 800
+    - family: Onest
+      fonts:
+        - asset: assets/benito/Onest-Regular.ttf
+          weight: 400
+        - asset: assets/benito/Onest-Medium.ttf
+          weight: 500
+        - asset: assets/benito/Onest-SemiBold.ttf
+          weight: 600
+    - family: BenitoIcons
+      fonts:
+        - asset: assets/benito/BenitoIcons.ttf
     - family: Passions Conflict
       fonts:
         - asset: assets/fonts/Passions Conflict.ttf
