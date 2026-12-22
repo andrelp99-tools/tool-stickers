@@ -18,11 +18,15 @@ import kotlin.math.max
  * Usa solo i codec di Android (codifica Opus da Android 10).
  */
 object SoundTool {
-    const val MAX_MS = 10_000L
+    /** Un filo sotto i 10 s di WhatsApp: se un audio sfora, rifiuta tutto il pacchetto. */
+    const val MAX_MS = 9_900L
     const val MAX_BYTES = 256 * 1024
     private const val BIT_RATE = 64_000
     private const val FRAME = 960 // 20 ms a 48 kHz
     private const val TIMEOUT_US = 10_000L
+
+    /** I decodificatori mp3 e AAC restituiscono i campioni in ritardo: si legge un po' oltre il taglio. */
+    private const val MARGIN_US = 200_000L
 
     /** Oltre questa durata niente forma d'onda: leggere tutto il file sarebbe lento. */
     private const val MAX_PEAKS_MS = 10 * 60 * 1000L
@@ -113,7 +117,7 @@ object SoundTool {
     /** Decodifica in mono e passa a [sink] solo i campioni dentro [startUs, endUs). */
     private fun decode(path: String, startUs: Long, endUs: Long, sink: (FloatArray, Int, Long) -> Unit) =
         withAudio(path) { ex, format ->
-            ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            ex.seekTo(max(0, startUs - MARGIN_US), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             try {
                 codec.configure(format, null, null, 0)
@@ -126,7 +130,7 @@ object SoundTool {
                         val i = codec.dequeueInputBuffer(TIMEOUT_US)
                         if (i >= 0) {
                             val n = ex.readSampleData(codec.getInputBuffer(i)!!, 0)
-                            if (n < 0 || ex.sampleTime >= endUs) {
+                            if (n < 0 || (endUs != Long.MAX_VALUE && ex.sampleTime >= endUs + MARGIN_US)) {
                                 codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 inputDone = true
                             } else {
@@ -168,17 +172,17 @@ object SoundTool {
         val isFloat = format.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                 format.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
         if (isFloat) {
-            val f = data.asFloatBuffer()
-            return FloatArray(f.remaining() / ch) { i ->
+            val f = data.asFloatBuffer().let { b -> FloatArray(b.remaining()).also { b.get(it) } }
+            return FloatArray(f.size / ch) { i ->
                 var sum = 0f
-                for (c in 0 until ch) sum += f.get(i * ch + c)
+                for (c in 0 until ch) sum += f[i * ch + c]
                 sum / ch
             }
         }
-        val s = data.asShortBuffer()
-        return FloatArray(s.remaining() / ch) { i ->
+        val s = data.asShortBuffer().let { b -> ShortArray(b.remaining()).also { b.get(it) } }
+        return FloatArray(s.size / ch) { i ->
             var sum = 0f
-            for (c in 0 until ch) sum += s.get(i * ch + c) / 32768f
+            for (c in 0 until ch) sum += s[i * ch + c] / 32768f
             sum / ch
         }
     }
